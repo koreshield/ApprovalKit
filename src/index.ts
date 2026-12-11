@@ -1,11 +1,46 @@
 import { createHash } from 'node:crypto';
-import { canonicalize, identifier, InvalidInputError } from './canonical.js';
-import type { Action, Approval, ApprovalStore, Binding, Decision } from './types.js';
+import {
+  boundedText,
+  canonicalize,
+  canonicalizeContext,
+  identifier,
+  InvalidInputError,
+} from './canonical.js';
+import type {
+  Action,
+  Approval,
+  ApprovalPage,
+  ApprovalStore,
+  Binding,
+  CreateOptions,
+  Decision,
+  ListApprovalsQuery,
+  RequestOptions,
+} from './types.js';
 
-export type { Action, Approval, ApprovalState, ApprovalStore, Binding, Decision, Transition } from './types.js';
-export { canonicalize, InvalidInputError } from './canonical.js';
+export type {
+  Action,
+  Approval,
+  ApprovalPage,
+  ApprovalState,
+  ApprovalStore,
+  Binding,
+  CreateOptions,
+  Decision,
+  ListApprovalsQuery,
+  RequestOptions,
+  Transition,
+} from './types.js';
+export {
+  boundedText,
+  canonicalize,
+  canonicalizeContext,
+  IdempotencyConflictError,
+  identifier,
+  InvalidInputError,
+} from './canonical.js';
 
-function bind(action: Action): Binding {
+export function bindAction(action: Action): Binding {
   const tenant = identifier(action.tenant, 'tenant');
   const actor = identifier(action.actor, 'actor');
   const tool = identifier(action.tool, 'tool');
@@ -23,20 +58,54 @@ export class ApprovalKit {
     this.#store = store;
   }
 
-  async request(action: Action, ttlMs: number): Promise<Approval> {
+  async request(action: Action, ttlMs: number, options?: RequestOptions): Promise<Approval> {
     if (!Number.isSafeInteger(ttlMs) || ttlMs < 1 || ttlMs > 86_400_000) {
       throw new InvalidInputError('ttlMs must be an integer between 1 and 86400000');
     }
-    return this.#store.create(bind(action), ttlMs);
+    const createOptions: CreateOptions = {
+      contextJson: options?.context !== undefined ? canonicalizeContext(options.context) : null,
+      idempotencyKey: options?.idempotencyKey !== undefined ? identifier(options.idempotencyKey, 'idempotencyKey') : null,
+      businessKey: options?.businessKey !== undefined ? identifier(options.businessKey, 'businessKey') : null,
+    };
+    return this.#store.create(bindAction(action), ttlMs, createOptions);
   }
 
   async inspect(id: string, tenant: string): Promise<Approval | null> {
     return this.#store.inspect(identifier(id, 'id'), identifier(tenant, 'tenant'));
   }
 
+  async list(query: ListApprovalsQuery): Promise<ApprovalPage> {
+    if (!this.#store.list) {
+      throw new Error('Configured ApprovalStore does not support listing');
+    }
+    const tenant = identifier(query.tenant, 'tenant');
+    const limit = query.limit ?? 50;
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      throw new InvalidInputError('limit must be an integer between 1 and 100');
+    }
+    const normalized: ListApprovalsQuery = {
+      tenant,
+      limit,
+      ...(query.state !== undefined ? { state: query.state } : {}),
+      ...(query.tool !== undefined ? { tool: identifier(query.tool, 'tool') } : {}),
+      ...(query.actor !== undefined ? { actor: identifier(query.actor, 'actor') } : {}),
+      ...(query.cursor !== undefined ? { cursor: identifier(query.cursor, 'cursor') } : {}),
+    };
+    return this.#store.list(normalized);
+  }
+
   async approve(id: string, tenant: string, approvedBy: string): Promise<Decision> {
     return this.#store.transition(identifier(id, 'id'), identifier(tenant, 'tenant'), {
-      kind: 'approve', approvedBy: identifier(approvedBy, 'approvedBy'),
+      kind: 'approve',
+      approvedBy: identifier(approvedBy, 'approvedBy'),
+    });
+  }
+
+  async reject(id: string, tenant: string, rejectedBy: string, reason?: string): Promise<Decision> {
+    return this.#store.transition(identifier(id, 'id'), identifier(tenant, 'tenant'), {
+      kind: 'reject',
+      rejectedBy: identifier(rejectedBy, 'rejectedBy'),
+      reason: reason !== undefined ? boundedText(reason, 'reason', 1024) : null,
     });
   }
 
@@ -45,7 +114,7 @@ export class ApprovalKit {
   }
 
   async consume(id: string, action: Action): Promise<Decision> {
-    const binding = bind(action);
+    const binding = bindAction(action);
     return this.#store.transition(identifier(id, 'id'), binding.tenant, { kind: 'consume', digest: binding.digest });
   }
 }

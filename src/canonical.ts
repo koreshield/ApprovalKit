@@ -1,4 +1,5 @@
 const MAX_BYTES = 65_536;
+const MAX_CONTEXT_BYTES = 8_192;
 const MAX_NODES = 10_000;
 const MAX_DEPTH = 32;
 
@@ -9,6 +10,13 @@ export class InvalidInputError extends Error {
   }
 }
 
+export class IdempotencyConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'IdempotencyConflictError';
+  }
+}
+
 export function identifier(value: unknown, field: string): string {
   if (typeof value !== 'string' || value.length === 0 || value.length > 256 || !value.isWellFormed()) {
     throw new InvalidInputError(`${field} must be a nonempty, well-formed string of at most 256 UTF-16 code units`);
@@ -16,17 +24,24 @@ export function identifier(value: unknown, field: string): string {
   return value;
 }
 
-export function canonicalize(value: unknown): string {
+export function boundedText(value: unknown, field: string, maxLength: number): string {
+  if (typeof value !== 'string' || value.length === 0 || value.length > maxLength || !value.isWellFormed()) {
+    throw new InvalidInputError(`${field} must be a nonempty, well-formed string of at most ${maxLength} UTF-16 code units`);
+  }
+  return value;
+}
+
+export function canonicalize(value: unknown, maxBytes = MAX_BYTES): string {
   const ancestors = new Set<object>();
   let nodes = 0;
   let bytes = 0;
   function emit(text: string): string {
     bytes += Buffer.byteLength(text);
-    if (bytes > MAX_BYTES) throw new InvalidInputError('Arguments exceed 65536 encoded bytes');
+    if (bytes > maxBytes) throw new InvalidInputError(`Arguments exceed ${maxBytes} encoded bytes`);
     return text;
   }
   function string(text: string): string {
-    if (!text.isWellFormed() || text.length > MAX_BYTES) throw new InvalidInputError('Invalid JSON string');
+    if (!text.isWellFormed() || text.length > maxBytes) throw new InvalidInputError('Invalid JSON string');
     return emit(JSON.stringify(text));
   }
   function visit(input: unknown, depth: number): string {
@@ -73,4 +88,8 @@ export function canonicalize(value: unknown): string {
     }
   }
   return visit(value, 0);
+}
+
+export function canonicalizeContext(value: unknown): string {
+  return canonicalize(value, MAX_CONTEXT_BYTES);
 }

@@ -19,8 +19,18 @@ await test('package allowlist excludes private workflow files and includes decla
   assert.ok(paths.includes('dist/sqlite.d.ts'));
   assert.ok(paths.includes('dist/postgres.d.ts'));
   assert.ok(paths.includes('migrations/001-approvals.sql'));
+  assert.ok(paths.includes('migrations/002-rejections-and-executions.sql'));
+  assert.ok(paths.includes('public/index.html'));
   for (const path of paths) {
-    assert.ok(path === 'README.md' || path === 'package.json' || path.startsWith('migrations/') || path.startsWith('dist/') || path.startsWith('docs/architecture/'), path);
+    assert.ok(
+      path === 'README.md' ||
+        path === 'package.json' ||
+        path.startsWith('migrations/') ||
+        path.startsWith('dist/') ||
+        path.startsWith('public/') ||
+        path.startsWith('docs/architecture/'),
+      path,
+    );
     assert.ok(!path.includes('operations') && !path.includes('AGENTS.md') && !path.includes('.env'), path);
   }
 });
