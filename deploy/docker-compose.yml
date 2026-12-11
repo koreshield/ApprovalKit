@@ -1,0 +1,45 @@
+services:
+  approvalkit:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: approvalkit-service
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    tmpfs:
+      - /tmp:size=32m,noexec,nosuid
+    env_file:
+      - ${APPROVALKIT_ENV_FILE:-/etc/approvalkit/runtime.env}
+    environment:
+      APPROVALKIT_HOST: 0.0.0.0
+      APPROVALKIT_PORT: "8080"
+      APPROVALKIT_POOL_MAX: "5"
+      APPROVALKIT_ENABLE_WORKER: "true"
+      APPROVALKIT_SECURE_COOKIES: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - db_private
+    mem_limit: 512m
+    cpus: "1.0"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/readyz').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  db_private:
+    external: true
+    name: ${APPROVALKIT_DB_NETWORK:-approvalkit_private}
