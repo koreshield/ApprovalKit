@@ -14,3 +14,10 @@ coverage/
 
 AGENTS.md
 /docs/operations/
+
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.tgz
+
+.local/
