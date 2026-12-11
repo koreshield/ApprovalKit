@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed.
+Accepted. Implemented and tested locally with the TypeScript library and PostgreSQL production adapter. SQLite is optional for local use.
 
 ## Context
 
