@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ApprovalKit Console</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111827'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='%23ffffff' font-family='monospace' font-size='14' font-weight='700'%3EAK%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">AK</span>
+          <div>
+            <h1 class="brand-title">ApprovalKit</h1>
+            <p class="brand-subtitle">Action-bound approval and execution console</p>
+          </div>
+        </div>
+        <div id="session-bar" class="session-bar" hidden>
+          <div class="principal-meta">
+            <span id="principal-actor" class="principal-actor"></span>
+            <span id="principal-tenant" class="principal-tenant"></span>
+            <span id="principal-roles" class="principal-roles"></span>
+          </div>
+          <button id="sign-out-btn" type="button" class="btn btn-secondary">Sign out</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="live-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <main id="main-content" class="container">
+      <section id="auth-view" class="auth-panel" aria-labelledby="auth-heading">
+        <h2 id="auth-heading">Sign in to ApprovalKit</h2>
+        <p class="muted">
+          Authenticate with an issued API token or signed session JWT. Credentials are stored in an
+          HttpOnly session cookie and never persisted in browser storage.
+        </p>
+        <form id="login-form" class="stack-md">
+          <div class="field">
+            <label for="token-input">Access token</label>
+            <input
+              id="token-input"
+              name="token"
+              type="password"
+              autocomplete="off"
+              required
+              placeholder="Paste reviewer, operator, or requester token"
+            />
+          </div>
+          <div id="auth-error" class="alert alert-error" role="alert" hidden></div>
+          <div class="actions-row">
+            <button id="sign-in-btn" type="submit" class="btn btn-primary">Sign in</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="app-view" class="workspace" hidden>
+        <nav class="tabs" aria-label="Console views">
+          <button type="button" class="tab-btn" data-view="pending" aria-pressed="true">Pending Review</button>
+          <button type="button" class="tab-btn" data-view="approvals" aria-pressed="false">All Approvals</button>
+          <button type="button" class="tab-btn" data-view="executions" aria-pressed="false">Executions</button>
+          <button type="button" class="tab-btn" data-view="audit" aria-pressed="false" id="audit-tab-btn">
+            Audit Log
+          </button>
+        </nav>
+
+        <div id="global-banner" class="alert" role="alert" hidden></div>
+
+        <div class="toolbar" id="filter-toolbar">
+          <div class="filter-group" id="approval-filters">
+            <label class="inline-field">
+              <span>State</span>
+              <select id="filter-state">
+                <option value="">All states</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+                <option value="revoked">Revoked</option>
+                <option value="consumed">Consumed</option>
+              </select>
+            </label>
+            <label class="inline-field">
+              <span>Tool</span>
+              <select id="filter-tool">
+                <option value="">All tools</option>
+              </select>
+            </label>
+            <label class="inline-field">
+              <span>Requester</span>
+              <input id="filter-actor" type="search" placeholder="Filter by actor" />
+            </label>
+          </div>
+
+          <div class="filter-group" id="execution-filters" hidden>
+            <label class="inline-field">
+              <span>Status</span>
+              <select id="filter-exec-status">
+                <option value="">All statuses</option>
+                <option value="queued">Queued</option>
+                <option value="dispatching">Dispatching</option>
+                <option value="succeeded">Succeeded</option>
+                <option value="failed_retryable">Failed (Retryable)</option>
+                <option value="failed_permanent">Failed (Permanent)</option>
+                <option value="uncertain">Uncertain</option>
+                <option value="reconciled_succeeded">Reconciled Succeeded</option>
+                <option value="reconciled_aborted">Reconciled Aborted</option>
+              </select>
+            </label>
+            <label class="checkbox-field">
+              <input id="filter-unresolved" type="checkbox" />
+              <span>Unresolved only</span>
+            </label>
+          </div>
+
+          <div class="toolbar-actions">
+            <button id="refresh-btn" type="button" class="btn btn-secondary">Refresh</button>
+          </div>
+        </div>
+
+        <div id="split-layout" class="split-layout">
+          <section class="list-pane" aria-label="Records list">
+            <div id="list-loading" class="loading-box" hidden>Loading records...</div>
+            <div id="list-empty" class="empty-box" hidden>
+              <p id="list-empty-text">No records match the current filters.</p>
+            </div>
+            <ul id="record-list" class="record-list" role="list"></ul>
+            <div class="pagination-row">
+              <button id="load-more-btn" type="button" class="btn btn-secondary" hidden>Load more</button>
+            </div>
+          </section>
+
+          <aside id="detail-pane" class="detail-pane" aria-label="Record details">
+            <div id="detail-empty" class="empty-box">
+              <p>Select a record to inspect its exact action snapshot, state transitions, and execution history.</p>
+            </div>
+            <div id="detail-content" hidden></div>
+          </aside>
+        </div>
+
+        <section id="audit-pane" class="audit-pane" aria-label="Audit log" hidden>
+          <div id="audit-loading" class="loading-box" hidden>Loading audit events...</div>
+          <div id="audit-empty" class="empty-box" hidden>
+            <p>No audit events recorded for this tenant yet.</p>
+          </div>
+          <div class="table-wrap">
+            <table class="audit-table" id="audit-table" hidden>
+              <thead>
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">Event</th>
+                  <th scope="col">Actor</th>
+                  <th scope="col">Approval / Execution</th>
+                  <th scope="col">Details</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+          <div class="pagination-row">
+            <button id="audit-load-more-btn" type="button" class="btn btn-secondary" hidden>Load more</button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
