@@ -1,0 +1,59 @@
+{
+  "name": "@koreshield/approvalkit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Action-bound, expiring, single-use approvals for agent workflows",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=26.0.0 <27"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./sqlite": {
+      "types": "./dist/sqlite.d.ts",
+      "import": "./dist/sqlite.js"
+    },
+    "./postgres": {
+      "types": "./dist/postgres.d.ts",
+      "import": "./dist/postgres.js"
+    },
+    "./migrate": {
+      "types": "./dist/migrate.d.ts",
+      "import": "./dist/migrate.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "docs/architecture",
+    "migrations"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "npm run build && tsc --noEmit",
+    "lint": "eslint .",
+    "test": "npm run build && node --test test/*.test.ts",
+    "demo": "npm run build && node examples/postgres-refund.ts",
+    "check": "npm run typecheck && npm run lint && npm test",
+    "prepublishOnly": "node -e \"throw new Error('Publication requires owner-selected license and release authorization')\"",
+    "test:postgres": "npm run build && node --test test/postgres/*.test.ts",
+    "test:postgres:local": "bash scripts/test-postgres-local.sh",
+    "migrate": "npm run build && node scripts/migrate.ts",
+    "check:production": "npm run check && npm run test:postgres",
+    "demo:sqlite": "npm run build && node examples/refund.ts"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/pg": "8.23.1",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
+  },
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}
